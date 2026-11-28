@@ -16,3 +16,21 @@ vim.api.nvim_create_autocmd('BufReadPost', {
         end
     end,
 })
+
+-- Publish the current file to the tmux pane as @file, for the prefix+R "run file" popup.
+local tmux_pane = vim.env.TMUX and vim.env.TMUX_PANE
+if tmux_pane then
+    local group = vim.api.nvim_create_augroup('tmux_file', { clear = true })
+    vim.api.nvim_create_autocmd({ 'BufEnter', 'BufFilePost' }, {
+        group = group,
+        callback = function(args)
+            if vim.bo[args.buf].buftype == '' and args.file ~= '' then
+                vim.system({ 'tmux', 'set', '-p', '-t', tmux_pane, '@file', vim.api.nvim_buf_get_name(args.buf) })
+            end
+        end,
+    })
+    vim.api.nvim_create_autocmd('VimLeavePre', {
+        group = group,
+        callback = function() vim.system({ 'tmux', 'set', '-pu', '-t', tmux_pane, '@file' }):wait() end,
+    })
+end

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Runs a source file by extension. Used by the tmux prefix+R popup. With no
+# argument it asks tmux for @file, the path nvim publishes on its pane
+# (display-popup does not format-expand its command, so it can't pass it in).
+f="${1:-$(tmux display -p '#{@file}' 2>/dev/null)}"
+
+# Kitty images (e.g. a bookokrat PDF in a split) are drawn above cell
+# backgrounds, so they bleed through the popup. Zooming the calling pane hides
+# the other panes, and their images with them; unzoom when the popup exits.
+# Done here rather than in the binding: display-popup doesn't block, so a
+# trailing `resize-pane -Z` in tmux.conf would run before the popup closes.
+if [ -n "$TMUX" ] && [ "$(tmux display -p '#{window_zoomed_flag}#{e|>:#{window_panes},1}')" = 01 ]; then
+    pane="$(tmux display -p '#{pane_id}')"
+    tmux resize-pane -Z -t "$pane"
+    trap 'tmux resize-pane -Z -t "$pane"' EXIT
+fi
+
+pause() { printf '\n\033[2m[exit %s] press any key…\033[0m' "$1"; read -rsn1; }
+
+if [ -z "$f" ] || [ ! -f "$f" ]; then
+    echo "run-file: no file to run (open one in nvim in this pane)"
+    pause 1; exit 1
+fi
+
+cd "$(dirname "$f")" || exit 1
+name="$(basename "$f")"
+
+case "$name" in
+    *.pl|*.pro|*.prolog)
+        # Interactive toplevel with the program consulted; `halt.` or Ctrl-D closes.
+        # Not exec'd, so the unzoom trap still runs afterwards.
+        swipl "$name"; exit ;;
+    *.py)  python3 "$name" ;;
+    *.lua) lua "$name" ;;
+    *.sh)  bash "$name" ;;
+    *.js)  node "$name" ;;
+    *)
+        if [ -x "$name" ]; then "./$name"
+        else echo "run-file: don't know how to run $name"; false
+        fi ;;
+esac
+pause $?
