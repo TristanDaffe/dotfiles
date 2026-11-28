@@ -13,6 +13,17 @@ require('catppuccin').setup({
         telescope = true,
         treesitter = true,
         native_lsp = { enabled = true },
+        -- Stock normal mode is blue on mantle, near-identical to tokyonight.
+        -- Use mauve like tmux's @thm_accent; visual takes blue to stay distinct.
+        lualine = {
+            all = function(C)
+                return {
+                    normal = { a = { bg = C.mauve }, b = { fg = C.mauve } },
+                    visual = { a = { bg = C.blue }, b = { fg = C.blue } },
+                    inactive = { a = { fg = C.mauve } },
+                }
+            end,
+        },
     },
 })
 vim.cmd.colorscheme('catppuccin-mocha')
